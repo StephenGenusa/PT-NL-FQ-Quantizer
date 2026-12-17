@@ -1,0 +1,281 @@
+=== 1795739806 job start
+overlay          14T  2.2T   12T  16% /
+overlay          14T  2.2T   12T  16% /
+ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+spin 0.17 requires click!=8.3.0,<8.4,>=8, but you have click 8.5.1 which is incompatible.
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+2.11.0+cu128 3.6.0 NVIDIA RTX PRO 6000 Blackwell Server Edition
+=== 1795739823 pip done
+Hint: The `hf-cli` skill is not installed. Run `hf skills add -g` to teach your AI agents how to use the `hf` CLI.
+Still waiting to acquire lock on /tmp/run/base/.cache/huggingface/.gitignore.lock (elapsed: 0.1 seconds)
+/tmp/run/base
+/tmp/run/lora
+52G	/tmp/run/base
+630M	/tmp/run/lora
+=== 1795739845 download done
+viterbi built
+=== 1795739883 build done
+fingerprint k=2 states 7c75b7b4448b81e1 recon_sum 32801.000000
+fingerprint k=3 states 4e76a5acf329aade recon_sum 43279.000000
+fingerprint k=4 states 50a9c7a7298b6960 recon_sum 39868.000000
+fingerprint k=5 states a58acfd5df07eeac recon_sum 42403.000000
+fingerprint k=6 states 067e97a20639d1cd recon_sum 41997.000000
+=== 1795739892 fingerprint done
+=== 1795739892 start
+NVIDIA RTX PRO 6000 Blackwell Server Edition, 97887 MiB
+               total        used        free      shared  buff/cache   available
+Mem:            1999         115         301          10        1602        1884
+192
+overlay          14T  2.2T   12T  16% /
+=== 1795739892 S1 begin
+26 sequences, 263591 tokens; starting at layer 0
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+layer 0 linear_attention done in 78s
+layer 1 linear_attention done in 4s
+layer 2 linear_attention done in 4s
+layer 3 full_attention done in 4s
+layer 4 linear_attention done in 4s
+layer 5 linear_attention done in 4s
+layer 6 linear_attention done in 4s
+layer 7 full_attention done in 5s
+layer 8 linear_attention done in 4s
+layer 9 linear_attention done in 4s
+layer 10 linear_attention done in 4s
+layer 11 full_attention done in 4s
+layer 12 linear_attention done in 4s
+layer 13 linear_attention done in 4s
+layer 14 linear_attention done in 4s
+layer 15 full_attention done in 5s
+layer 16 linear_attention done in 4s
+layer 17 linear_attention done in 4s
+layer 18 linear_attention done in 4s
+layer 19 full_attention done in 4s
+layer 20 linear_attention done in 4s
+layer 21 linear_attention done in 4s
+layer 22 linear_attention done in 4s
+layer 23 full_attention done in 5s
+layer 24 linear_attention done in 4s
+layer 25 linear_attention done in 4s
+layer 26 linear_attention done in 4s
+layer 27 full_attention done in 4s
+layer 28 linear_attention done in 4s
+layer 29 linear_attention done in 4s
+layer 30 linear_attention done in 4s
+layer 31 full_attention done in 5s
+layer 32 linear_attention done in 4s
+layer 33 linear_attention done in 4s
+layer 34 linear_attention done in 4s
+layer 35 full_attention done in 4s
+layer 36 linear_attention done in 4s
+layer 37 linear_attention done in 4s
+layer 38 linear_attention done in 4s
+layer 39 full_attention done in 6s
+layer 40 linear_attention done in 4s
+layer 41 linear_attention done in 4s
+layer 42 linear_attention done in 4s
+layer 43 full_attention done in 4s
+layer 44 linear_attention done in 4s
+layer 45 linear_attention done in 4s
+layer 46 linear_attention done in 4s
+layer 47 full_attention done in 5s
+layer 48 linear_attention done in 4s
+layer 49 linear_attention done in 4s
+layer 50 linear_attention done in 4s
+layer 51 full_attention done in 4s
+layer 52 linear_attention done in 4s
+layer 53 linear_attention done in 4s
+layer 54 linear_attention done in 4s
+layer 55 full_attention done in 6s
+layer 56 linear_attention done in 4s
+layer 57 linear_attention done in 4s
+layer 58 linear_attention done in 4s
+layer 59 full_attention done in 4s
+layer 60 linear_attention done in 4s
+layer 61 linear_attention done in 4s
+layer 62 linear_attention done in 4s
+layer 63 full_attention done in 6s
+teacher: 96975 target positions, ppl 1.446
+=== 1795740223 S1 end
+=== 1795740223 SB begin
+band00 rows 15488 width 2: 30.9s
+band00 rows 15488 width 3: 16.1s
+band00 rows 15488 width 4: 14.4s
+band00 rows 15488 width 5: 13.5s
+band00 rows 15488 width 6: 14.0s
+16 bands
+=== 1795740318 SB end
+=== 1795740318 S3 begin
+512 modules; 12 calibration sessions, 139330 tokens; 4 development sessions; layer inputs 21 GiB in host memory (segments of 8 layers), host buffers up to 921 GiB; layer cache 94 GiB
+iteration 1: H_out given H_in
+  1 batches
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+  accumulate 318s, backward mlp (incl. accumulate) 280s, backward mixer (incl. accumulate) 176s, write factors 104s, forward 67s, load layer 31s, bands 17s, backward mixer recompute 13s, fixed factors 13s, head 7s
+  batch 1/1: 12 sequences, 139330 tokens, 907s
+iteration 1 done: {'seconds': 907, 'cos_halves': {'min': 0.0018840855918824673, 'median': 0.44057852029800415}}
+  accumulate 318s, backward mlp (incl. accumulate) 296s, backward mixer (incl. accumulate) 186s, write factors 104s, forward 79s, load layer 56s, bands 18s, backward mixer recompute 16s, fixed factors 13s, head 7s
+  batch 1/1: 4 sequences, 30829 tokens, 108s
+done
+=== 1795741377 S3 end
+=== 1795741377 S2 begin
+26 sequences, 263591 tokens; starting at layer 0
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+layer 0 linear_attention done in 340s
+layer 1 linear_attention done in 333s
+layer 2 linear_attention done in 333s
+layer 3 full_attention done in 329s
+=== 1795742720 S2 end
+2.6G	/tmp/run/out/w1/buf_teacher.pt
+8.3G	/tmp/run/out/w1/heldout
+94G	/tmp/run/out/w1/hessians
+1.8M	/tmp/run/out/w1/lm_head_bands.json
+4.0K	/tmp/run/out/w1/state.json
+949M	/tmp/run/out/w1/teacher.safetensors
+127G	/tmp/run/out/w1/yaqa
+2.6G	/tmp/run/out/w2/buf_teacher.pt
+2.5G	/tmp/run/out/w2/codes
+529M	/tmp/run/out/w2/heldout
+5.9G	/tmp/run/out/w2/hessians
+4.0K	/tmp/run/out/w2/state.json
+=== 1795742720 done
+Hint: Stream ended. Run `hf jobs inspect StephenGenusa/6b08d0136c5d61fff187cbe5` to check the final status (e.g. COMPLETED or ERROR).
+=== 1795739806 job start
+overlay          14T  2.2T   12T  16% /
+overlay          14T  2.2T   12T  16% /
+ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+spin 0.17 requires click!=8.3.0,<8.4,>=8, but you have click 8.5.1 which is incompatible.
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+2.11.0+cu128 3.6.0 NVIDIA RTX PRO 6000 Blackwell Server Edition
+=== 1795739823 pip done
+Hint: The `hf-cli` skill is not installed. Run `hf skills add -g` to teach your AI agents how to use the `hf` CLI.
+Still waiting to acquire lock on /tmp/run/base/.cache/huggingface/.gitignore.lock (elapsed: 0.1 seconds)
+/tmp/run/base
+/tmp/run/lora
+52G	/tmp/run/base
+630M	/tmp/run/lora
+=== 1795739845 download done
+viterbi built
+=== 1795739883 build done
+fingerprint k=2 states 7c75b7b4448b81e1 recon_sum 32801.000000
+fingerprint k=3 states 4e76a5acf329aade recon_sum 43279.000000
+fingerprint k=4 states 50a9c7a7298b6960 recon_sum 39868.000000
+fingerprint k=5 states a58acfd5df07eeac recon_sum 42403.000000
+fingerprint k=6 states 067e97a20639d1cd recon_sum 41997.000000
+=== 1795739892 fingerprint done
+=== 1795739892 start
+NVIDIA RTX PRO 6000 Blackwell Server Edition, 97887 MiB
+               total        used        free      shared  buff/cache   available
+Mem:            1999         115         301          10        1602        1884
+192
+overlay          14T  2.2T   12T  16% /
+=== 1795739892 S1 begin
+26 sequences, 263591 tokens; starting at layer 0
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+layer 0 linear_attention done in 78s
+layer 1 linear_attention done in 4s
+layer 2 linear_attention done in 4s
+layer 3 full_attention done in 4s
+layer 4 linear_attention done in 4s
+layer 5 linear_attention done in 4s
+layer 6 linear_attention done in 4s
+layer 7 full_attention done in 5s
+layer 8 linear_attention done in 4s
+layer 9 linear_attention done in 4s
+layer 10 linear_attention done in 4s
+layer 11 full_attention done in 4s
+layer 12 linear_attention done in 4s
+layer 13 linear_attention done in 4s
+layer 14 linear_attention done in 4s
+layer 15 full_attention done in 5s
+layer 16 linear_attention done in 4s
+layer 17 linear_attention done in 4s
+layer 18 linear_attention done in 4s
+layer 19 full_attention done in 4s
+layer 20 linear_attention done in 4s
+layer 21 linear_attention done in 4s
+layer 22 linear_attention done in 4s
+layer 23 full_attention done in 5s
+layer 24 linear_attention done in 4s
+layer 25 linear_attention done in 4s
+layer 26 linear_attention done in 4s
+layer 27 full_attention done in 4s
+layer 28 linear_attention done in 4s
+layer 29 linear_attention done in 4s
+layer 30 linear_attention done in 4s
+layer 31 full_attention done in 5s
+layer 32 linear_attention done in 4s
+layer 33 linear_attention done in 4s
+layer 34 linear_attention done in 4s
+layer 35 full_attention done in 4s
+layer 36 linear_attention done in 4s
+layer 37 linear_attention done in 4s
+layer 38 linear_attention done in 4s
+layer 39 full_attention done in 6s
+layer 40 linear_attention done in 4s
+layer 41 linear_attention done in 4s
+layer 42 linear_attention done in 4s
+layer 43 full_attention done in 4s
+layer 44 linear_attention done in 4s
+layer 45 linear_attention done in 4s
+layer 46 linear_attention done in 4s
+layer 47 full_attention done in 5s
+layer 48 linear_attention done in 4s
+layer 49 linear_attention done in 4s
+layer 50 linear_attention done in 4s
+layer 51 full_attention done in 4s
+layer 52 linear_attention done in 4s
+layer 53 linear_attention done in 4s
+layer 54 linear_attention done in 4s
+layer 55 full_attention done in 6s
+layer 56 linear_attention done in 4s
+layer 57 linear_attention done in 4s
+layer 58 linear_attention done in 4s
+layer 59 full_attention done in 4s
+layer 60 linear_attention done in 4s
+layer 61 linear_attention done in 4s
+layer 62 linear_attention done in 4s
+layer 63 full_attention done in 6s
+teacher: 96975 target positions, ppl 1.446
+=== 1795740223 S1 end
+=== 1795740223 SB begin
+band00 rows 15488 width 2: 30.9s
+band00 rows 15488 width 3: 16.1s
+band00 rows 15488 width 4: 14.4s
+band00 rows 15488 width 5: 13.5s
+band00 rows 15488 width 6: 14.0s
+16 bands
+=== 1795740318 SB end
+=== 1795740318 S3 begin
+512 modules; 12 calibration sessions, 139330 tokens; 4 development sessions; layer inputs 21 GiB in host memory (segments of 8 layers), host buffers up to 921 GiB; layer cache 94 GiB
+iteration 1: H_out given H_in
+  1 batches
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+  accumulate 318s, backward mlp (incl. accumulate) 280s, backward mixer (incl. accumulate) 176s, write factors 104s, forward 67s, load layer 31s, bands 17s, backward mixer recompute 13s, fixed factors 13s, head 7s
+  batch 1/1: 12 sequences, 139330 tokens, 907s
+iteration 1 done: {'seconds': 907, 'cos_halves': {'min': 0.0018840855918824673, 'median': 0.44057852029800415}}
+  accumulate 318s, backward mlp (incl. accumulate) 296s, backward mixer (incl. accumulate) 186s, write factors 104s, forward 79s, load layer 56s, bands 18s, backward mixer recompute 16s, fixed factors 13s, head 7s
+  batch 1/1: 4 sequences, 30829 tokens, 108s
+done
+=== 1795741377 S3 end
+=== 1795741377 S2 begin
+26 sequences, 263591 tokens; starting at layer 0
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+layer 0 linear_attention done in 340s
+layer 1 linear_attention done in 333s
+layer 2 linear_attention done in 333s
+layer 3 full_attention done in 329s
+=== 1795742720 S2 end
+2.6G	/tmp/run/out/w1/buf_teacher.pt
+8.3G	/tmp/run/out/w1/heldout
+94G	/tmp/run/out/w1/hessians
+1.8M	/tmp/run/out/w1/lm_head_bands.json
+4.0K	/tmp/run/out/w1/state.json
+949M	/tmp/run/out/w1/teacher.safetensors
+127G	/tmp/run/out/w1/yaqa
+2.6G	/tmp/run/out/w2/buf_teacher.pt
+2.5G	/tmp/run/out/w2/codes
+529M	/tmp/run/out/w2/heldout
+5.9G	/tmp/run/out/w2/hessians
+4.0K	/tmp/run/out/w2/state.json
+=== 1795742720 done
+Hint: Stream ended. Run `hf jobs inspect StephenGenusa/6b08d0136c5d61fff187cbe5` to check the final status (e.g. COMPLETED or ERROR).
+'stage': 'COMPLETED'

@@ -1,0 +1,20 @@
+== original kernel, 4090
+fingerprint k=2 states 7c75b7b4448b81e1 recon_sum 32801.000000
+fingerprint k=3 states 4e76a5acf329aade recon_sum 43279.000000
+fingerprint k=4 states 50a9c7a7298b6960 recon_sum 39868.000000
+fingerprint k=5 states a58acfd5df07eeac recon_sum 42403.000000
+fingerprint k=6 states 067e97a20639d1cd recon_sum 41997.000000
+== fixed kernel, 4090
+fingerprint k=2 states 7c75b7b4448b81e1 recon_sum 32801.000000
+fingerprint k=3 states 4e76a5acf329aade recon_sum 43279.000000
+fingerprint k=4 states 50a9c7a7298b6960 recon_sum 39868.000000
+fingerprint k=5 states a58acfd5df07eeac recon_sum 42403.000000
+fingerprint k=6 states 067e97a20639d1cd recon_sum 41997.000000
+== labels, 4090
+labels seq=0 3824ca1e16378336 sum 127148961 NVIDIA GeForce RTX 4090
+labels seq=1 7aa4ceba21deec01 sum 125879503 NVIDIA GeForce RTX 4090
+labels seq=2 3c8485e32c42cae1 sum 127732460 NVIDIA GeForce RTX 4090
+== labels, RTX PRO 6000 (job 6b0901596c5d61fff18861f4)
+labels seq=0 713828198bb6ea9e sum 125719128
+labels seq=1 6c7975040a0feba7 sum 126112116
+labels seq=2 746ece773ac3e66a sum 125708979

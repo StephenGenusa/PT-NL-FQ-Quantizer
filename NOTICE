@@ -1,0 +1,41 @@
+PT-NL-FQ-Quantizer
+Copyright 2026 Stephen Genusa
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This project is an independent open-source quantization and factual-fortification
+toolkit implementing format-compatible encoders for existing llama.cpp runtimes.
+It is not affiliated with, sponsored by, or endorsed by PrismML, Nari Labs,
+Morrowmake, or Google.
+
+Third-Party Attributions & Notices
+==================================
+
+1. FITQ (Morrowmake/fitq)
+   - Code and harvested curvature/Hessian/7-domain calibration loader patterns
+     (in encoders/prismml/ptq_gptq.py, encoders/nariq/encode/linear.py, and
+     shared/calib_7domain.py) are adapted from FITQ by Morrowmake
+     (https://github.com/Morrowmake/fitq), licensed under Apache-2.0.
+   - See licenses/LICENSE-Apache-2.0-fitq.txt, licenses/NOTICE-fitq.txt,
+     licenses/NOTICE-fitq-corpora.md, and submodules/fitq/.
+
+2. NariQ (nari-labs/nari-llama.cpp) and ExLlamaV3 (turboderp-org/exllamav3)
+   - encoders/nariq/decode_reference.py, encoders/nariq/compare_logits.py, and
+     encoders/nariq/tests/ originate from nari-labs/nari-llama.cpp (MIT License,
+     Copyright Nari Labs).
+   - The NariQ trellis tile order, code packing, and MUL1 INT8 grid follow
+     exllamav3 by Turboderp (https://github.com/turboderp-org/exllamav3,
+     MIT License, Copyright (c) 2025 Turboderp).
+   - See licenses/NOTICE-nariq.txt and licenses/LICENSE-exllamav3.txt.
+
+3. llama.cpp (ggml-org/llama.cpp) and PrismML (PrismML-Eng/llama.cpp)
+   - Interoperates with MIT-licensed llama.cpp and PrismML decoder formats.
+   - See licenses/LICENSE-MIT-llama-prismml.txt.
+
+4. Plato's Key (StephenGenusa/platos-key-for-humans)
+   - Included as a git submodule at submodules/platos-key-for-humans (MIT License).
+
+5. Google Research Instruction-Following Eval (IFEval)
+   - eval/objective/ifeval_lib/ is derived from google-research/instruction_following_eval
+     (Copyright 2023 The Google Research Authors, Apache License 2.0).
+   - See licenses/LICENSE-Apache-2.0-ifeval.txt.

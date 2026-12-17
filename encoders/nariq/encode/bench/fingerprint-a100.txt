@@ -1,0 +1,5 @@
+fingerprint k=2 states 7c75b7b4448b81e1 recon_sum 32801.000000
+fingerprint k=3 states 4e76a5acf329aade recon_sum 43279.000000
+fingerprint k=4 states 50a9c7a7298b6960 recon_sum 39868.000000
+fingerprint k=5 states a58acfd5df07eeac recon_sum 42403.000000
+fingerprint k=6 states 067e97a20639d1cd recon_sum 41997.000000

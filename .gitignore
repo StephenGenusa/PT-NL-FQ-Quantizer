@@ -1,0 +1,40 @@
+# Research documents, local handoffs, and reference PDFs
+/research
+
+# Local machine environment overrides
+.env
+
+# Python / virtualenv / caches
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.triton_cache/
+
+# Compiled binaries and PyTorch CUDA JIT extensions
+eval/klclean/klscore
+eval/klclean/klscore-*
+encoders/nariq/encode/build/
+*.so
+*.o
+
+# Model weights, datasets, calibration dumps, and experiment outputs
+models/
+work/
+data/
+encoders/nariq/encode/calibgen/general-prompts.jsonl
+encoders/nariq/encode/calibgen/scale800-tasks.jsonl
+encoders/nariq/encode/bench/calib26.npz
+*.gguf
+*.safetensors
+*.pt
+*.pth
+*.npz
+*.npy
+*.tsv
+*.log
+*.jsonl.gz
+!submodules/**

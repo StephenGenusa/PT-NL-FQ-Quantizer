@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pt-nl-fq-quantizer"
+version = "0.1.0"
+description = "Unified sub-3-bit LLM quantization and factual fortification (PrismML Ternary, NariQ Trellis, FITQ)"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.12"
+dependencies = [
+    "numpy",
+    "scipy",
+    "torch",
+    "transformers",
+    "safetensors",
+    "datasets",
+    "huggingface_hub",
+    "tqdm",
+    "ninja",
+    "packaging",
+    "pytest",
+    "flash-linear-attention",
+    "accelerate",
+    "einops",
+    "sentencepiece",
+    "xxhash",
+    "pyyaml",
+]
+
+[tool.setuptools]
+packages = [
+    "nariq",
+    "nariq.encode",
+    "nariq.encode.calibgen",
+    "nariq.encode.tests",
+    "prismml",
+    "shared",
+]
+
+[tool.setuptools.package-dir]
+"nariq" = "encoders/nariq"
+"prismml" = "encoders/prismml"
+"shared" = "shared"
+
+[tool.pytest.ini_options]
+testpaths = ["encoders/prismml", "encoders/nariq/encode/tests"]

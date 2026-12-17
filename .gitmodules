@@ -1,0 +1,6 @@
+[submodule "submodules/fitq"]
+	path = submodules/fitq
+	url = https://github.com/Morrowmake/fitq
+[submodule "submodules/platos-key-for-humans"]
+	path = submodules/platos-key-for-humans
+	url = https://github.com/StephenGenusa/platos-key-for-humans

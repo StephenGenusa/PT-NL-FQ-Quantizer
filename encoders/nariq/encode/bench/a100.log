@@ -1,0 +1,116 @@
+=== 1795725272 job start
+overlay         6.9T  1.2T  5.7T  17% /
+overlay         6.9T  1.2T  5.7T  17% /
+ERROR: pip's dependency resolver does not currently take into account all the packages that are installed. This behaviour is the source of the following dependency conflicts.
+spin 0.17 requires click!=8.3.0,<8.4,>=8, but you have click 8.5.1 which is incompatible.
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+2.11.0+cu128 3.6.0 NVIDIA A100-SXM4-80GB
+=== 1795725297 pip done
+Hint: The `hf-cli` skill is not installed. Run `hf skills add -g` to teach your AI agents how to use the `hf` CLI.
+/tmp/run/base
+Still waiting to acquire lock on /tmp/run/lora/.cache/huggingface/.gitignore.lock (elapsed: 0.1 seconds)
+Still waiting to acquire lock on /tmp/run/lora/.cache/huggingface/.gitignore.lock (elapsed: 0.1 seconds)
+Still waiting to acquire lock on /tmp/run/lora/.cache/huggingface/.gitignore.lock (elapsed: 0.1 seconds)
+/tmp/run/lora
+52G	/tmp/run/base
+630M	/tmp/run/lora
+=== 1795725352 download done
+viterbi built
+=== 1795725412 build done
+=== 1795725412 start
+NVIDIA A100-SXM4-80GB, 81920 MiB
+               total        used        free      shared  buff/cache   available
+Mem:            1121          67          77           2         985        1053
+96
+overlay         6.9T  1.2T  5.7T  18% /
+=== 1795725412 S1 begin
+26 sequences, 263591 tokens; starting at layer 0
+[transformers] `causal_conv1d_fn` is falling back to its reference PyTorch implementation because `causal_conv1d` is not installed. This is correct but much slower; install `causal_conv1d` for the optimized kernel.
+layer 0 linear_attention done in 101s
+layer 1 linear_attention done in 10s
+layer 2 linear_attention done in 10s
+layer 3 full_attention done in 10s
+layer 4 linear_attention done in 10s
+layer 5 linear_attention done in 10s
+layer 6 linear_attention done in 10s
+layer 7 full_attention done in 12s
+layer 8 linear_attention done in 10s
+layer 9 linear_attention done in 10s
+layer 10 linear_attention done in 10s
+layer 11 full_attention done in 10s
+layer 12 linear_attention done in 10s
+layer 13 linear_attention done in 10s
+layer 14 linear_attention done in 10s
+layer 15 full_attention done in 12s
+layer 16 linear_attention done in 10s
+layer 17 linear_attention done in 10s
+layer 18 linear_attention done in 10s
+layer 19 full_attention done in 10s
+layer 20 linear_attention done in 10s
+layer 21 linear_attention done in 10s
+layer 22 linear_attention done in 10s
+layer 23 full_attention done in 12s
+layer 24 linear_attention done in 10s
+layer 25 linear_attention done in 10s
+layer 26 linear_attention done in 10s
+layer 27 full_attention done in 10s
+layer 28 linear_attention done in 10s
+layer 29 linear_attention done in 10s
+layer 30 linear_attention done in 10s
+layer 31 full_attention done in 13s
+layer 32 linear_attention done in 10s
+layer 33 linear_attention done in 10s
+layer 34 linear_attention done in 10s
+layer 35 full_attention done in 11s
+layer 36 linear_attention done in 10s
+layer 37 linear_attention done in 10s
+layer 38 linear_attention done in 10s
+layer 39 full_attention done in 14s
+layer 40 linear_attention done in 10s
+layer 41 linear_attention done in 10s
+layer 42 linear_attention done in 10s
+layer 43 full_attention done in 11s
+layer 44 linear_attention done in 10s
+layer 45 linear_attention done in 10s
+layer 46 linear_attention done in 10s
+layer 47 full_attention done in 14s
+layer 48 linear_attention done in 10s
+layer 49 linear_attention done in 10s
+layer 50 linear_attention done in 10s
+layer 51 full_attention done in 10s
+layer 52 linear_attention done in 10s
+layer 53 linear_attention done in 10s
+layer 54 linear_attention done in 10s
+layer 55 full_attention done in 12s
+layer 56 linear_attention done in 10s
+layer 57 linear_attention done in 10s
+layer 58 linear_attention done in 10s
+layer 59 full_attention done in 10s
+layer 60 linear_attention done in 10s
+layer 61 linear_attention done in 10s
+layer 62 linear_attention done in 10s
+layer 63 full_attention done in 12s
+teacher: 96975 target positions, ppl 1.446
+=== 1795726184 S1 end
+=== 1795726184 SB begin
+Traceback (most recent call last):
+  File "/tmp/run/bench_bands.py", line 26, in <module>
+    linear.encode(w, k, "rht", rb, "rht", 128, H=H, seed=1000)
+  File "/tmp/run/nariq/encode/linear.py", line 221, in encode
+    states, _ = ldlq(wr.T.contiguous(), L, scale, k)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/run/nariq/encode/linear.py", line 128, in ldlq
+    s, recon = trellis.quantize_tiles(tiles / scale[bi], k)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/run/nariq/encode/trellis.py", line 57, in quantize_tiles
+    rot, _ = _run(torch.roll(targets, -128, dims=1).contiguous(), free, k)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/tmp/run/nariq/encode/trellis.py", line 46, in _run
+    ext.viterbi(targets[a:b], constraint[a:b], k, cost, mbuf, back, states[a:b], err[a:b])
+torch.AcceleratorError: CUDA error: too many resources requested for launch
+Search for `cudaErrorLaunchOutOfResources' in https://docs.nvidia.com/cuda/cuda-runtime-api/group__CUDART__TYPES.html for more information.
+CUDA kernel errors might be asynchronously reported at some other API call, so the stacktrace below might be incorrect.
+For debugging consider passing CUDA_LAUNCH_BLOCKING=1
+Compile with `TORCH_USE_CUDA_DSA` to enable device-side assertions.
+
+Hint: Stream ended. Run `hf jobs inspect StephenGenusa/6b0897d16c5d61fff186ee6b` to check the final status (e.g. COMPLETED or ERROR).
