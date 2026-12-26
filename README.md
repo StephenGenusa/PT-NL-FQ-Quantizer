@@ -23,8 +23,8 @@ Three notable sub-3-bit quantization ecosystems target `llama.cpp`-class local i
 
 | Track | Format / GGUF Types | Target bpw | Encoder Contents | Status |
 |---|---|---:|---|---|
-| **PT** (`encoders/prismml/`) | PrismML Ternary (`PTQ1_0`, `PQ2_0`) | ~1.76 | Rotated group-128 GPTQ/LDLQ PTQ (`ptq_gptq.py`) + LSQ/STE QAT with live BF16 teacher KL (`qat.py`) + static weight auditor (`audit_weights.py`) | End-to-end verified on `Qwen3.5-2B` (PTQ floor + 3M-tok QAT pilot; `keep86_floor` & fortification transfer in progress) |
-| **NL** (`encoders/nariq/`) | NariQ (`native_trellis`, `TRL1`-`TRL6`) | 2.0 / 2.5 / 3.0 | CUDA Viterbi trellis encoder (`csrc/viterbi.cu`), YAQA two-sided rounding, masked-KL bit allocation, banded `lm_head`/embeddings, 70:30 scale/norm tuning, CPU/CUDA `check_compat` & `check_kl` | End-to-end verified on `Qwen3.5-2B` at `3.0` and `2.5 bpw`, including `0 MB`-overhead factual fortification (`M1`/`M3`) |
+| **PT** (`encoders/prismml/`) | PrismML Ternary (`PTQ1_0`, `PQ2_0`) | ~1.76 | Rotated group-128 GPTQ/LDLQ PTQ (`ptq_gptq.py`, `+0 B` `gamma_H` `--energy-preserve h`) + LSQ/STE QAT with live BF16 teacher KL (`qat.py`) + static weight auditor (`audit_weights.py`) | End-to-end verified on `Qwen3.5-2B` (PTQ floor `26.02` PPL with `gamma_H` vs `30.93` plain + 3M-tok QAT pilot; `keep86_floor` & fortification transfer in progress) |
+| **NL** (`encoders/nariq/`) | NariQ (`native_trellis`, `TRL1`-`TRL6`) | 2.0 / 2.5 / 3.0 | CUDA Viterbi trellis encoder (`csrc/viterbi.cu`), YAQA two-sided rounding, `+0 B` `gamma_H` row scales (`--energy-preserve h`), masked-KL & `K_l` shrink-KL bit allocation (`alloc.py --shrink-kl`), banded `lm_head`/embeddings, 70:30 scale/norm tuning, CPU/CUDA `check_compat` & `check_kl` | End-to-end verified on `Qwen3.5-2B` at `3.0` and `2.5 bpw`, including `0 MB`-overhead factual fortification (`M1`/`M3`) and `gamma_H` (`-0.69%` untuned dev KL) |
 | **FQ** (`submodules/fitq/`) | FITQ 2.0 (`fq0p5`-`fq6`, sharded `safetensors`) | 0.5-6.0+ | Upstream `Morrowmake/fitq` (`v2.0.1`) submodule (CUDA/ROCm/Metal encoder, `check_spec_20.py`, v5 7-domain SPDX-audited corpora, fused Fisher + `H_out`, `gamma_H` scales, `+0 B` `fitq heal`) | Integrated as submodule at `v2.0.1`; `check_spec_20.py` 19/19 + Container v2 PASS; note unified `llama.cpp` `convert_fitq_to_gguf.py` currently targets FITQ v1 (`.fitq`, upstream branch `v1`) |
 
 Current end-to-end coverage targets dense `Qwen3.5` models first; scaling to `Qwen3.5-4B`/`9B`/`27B` and additional dense families (`Llama-3`, `Qwen3`, etc.) is tracked in [ROADMAP.md](ROADMAP.md).
@@ -36,8 +36,8 @@ Current end-to-end coverage targets dense `Qwen3.5` models first; scaling to `Qw
 All tracks share a 5-layer workflow (`shared/`):
 1. **Weight Audit (`encoders/prismml/audit_weights.py`)**: Detects dead channels, low-stable-rank projections, and row/column outliers before encoding.
 2. **Below-SNR Fortification (`shared/build_popqa_bench.py`, `shared/fortify_popqa.py`)**: Mines model-specific fragile and dark-memory facts on PopQA, builds zero-hook FWSP or Cayley-Stiefel teacher fortification via [platos-key-for-humans](https://github.com/StephenGenusa/platos-key-for-humans), and distills into the quantized student.
-3. **Leak-Disjoint Calibration (`shared/calib_7domain.py`)**: Builds `.pt` (Track A) and `.npz` (Track B) calibration/eval tensors from FITQ's SPDX-audited 7-domain corpora with single-document padding and assistant-only KL masks.
-4. **Second-Order Quantization (`encoders/{prismml,nariq}/`, `submodules/fitq/`)**: FP64 reverse Cholesky / `block_ldl`, live-only dead-channel Hessian prep, trellis / ternary rounding, bit allocation, and scale/norm tuning.
+3. **Leak-Disjoint Calibration (`shared/calib_7domain.py`)**: Builds `.pt` (Track A) and `.npz` (Track B) calibration/eval tensors from FITQ 2.0's strictly commercial-permissive v5 7-domain corpora (`agentic`, `chat`, `code`, `multilingual`, `raw_anchor`, `stem`, `structured`) with single-document padding and assistant-only KL masks.
+4. **Second-Order Quantization (`encoders/{prismml,nariq}/`, `submodules/fitq/`)**: FP64 reverse Cholesky / `block_ldl`, live-only dead-channel Hessian prep, trellis / ternary rounding, `+0 B` activation-weighted `gamma_H` output-energy row scales (`--energy-preserve h`), `K_l` shrink-KL bit allocation (`alloc.py --shrink-kl`), and scale/norm tuning.
 5. **Unified Gate (`shared/score_gguf.py`, `eval/klclean/klscore`, `nariq.encode.check_{compat,kl}`)**: Verifies CPU/CUDA compatibility, `llama.cpp <-> encoder` KL parity, perplexity, and 3-bucket factual retention.
 
 ### Headline `Qwen3.5-2B` Results (1x RTX 4090, 300-Fact 3-Bucket PopQA)
@@ -134,11 +134,11 @@ bash eval/klclean/build_klscore.sh
 
 ### 2. Encode with Track A -- PrismML Ternary (`PTQ1_0`)
 ```bash
-# PTQ floor (rotated group-128 GPTQ)
+# PTQ floor (rotated group-128 GPTQ + FITQ 2.0.1 +0 B gamma_H energy-preserving scales)
 .venv/bin/python encoders/prismml/ptq_gptq.py \
     --src "$MODELS_DIR/Qwen3.5-2B" \
     --seqs-pt "$QUANT_WORK_ROOT/shared/calib_7dom_256x2048.pt" \
-    --propagate --embed-gptq --device cuda \
+    --propagate --embed-gptq --energy-preserve h --device cuda \
     --out "$QUANT_WORK_ROOT/track_a/ptq_ckpt"
 
 # Pack checkpoint -> PTQ1_0 GGUF via unified llama.cpp
@@ -159,7 +159,7 @@ bash encoders/prismml/pack.sh \
 ```bash
 bash encoders/nariq/encode/run_2b_local.sh "$QUANT_WORK_ROOT/track_b/qwen35_2b"
 ```
-This runs sequential encoding, `lm_head` banding, YAQA two-sided rounding, masked-KL bit allocation, 70:30 scale/norm tuning, GGUF export via `$LLAMA_CPP_DIR/convert_hf_to_gguf.py`, CPU+CUDA `check_compat`, `check_kl`, and factual scoring.
+This runs sequential encoding, `lm_head` banding, YAQA two-sided rounding, masked-KL bit allocation, 70:30 scale/norm tuning, GGUF export via `$LLAMA_CPP_DIR/convert_hf_to_gguf.py`, CPU+CUDA `check_compat`, `check_kl`, and factual scoring. Pass `--energy-preserve h` to `sequential.py` / `reencode.py` for FITQ 2.0.1 `+0 B` `gamma_H` row scales, and `--shrink-kl <json> [--energy-preserving]` to `alloc.py` for orthogonal shrink-KL bit allocation.
 
 *(Optional)* Third-party calibration prompt lists for `encoders/nariq/encode/calibgen/` are not bundled in git; regenerate them locally with:
 ```bash
