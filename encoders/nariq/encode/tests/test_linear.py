@@ -124,6 +124,31 @@ class TestLinear(unittest.TestCase):
                 self.assertGreater(other, 0.995 * mse, f"k={k}: scale factor x {f} gives {other:.6f}")
         self.assertTrue(all(abs(v) < 0.03 for v in off.values()), off)
 
+    def test_encode_energy_preserve_cuda_and_ggml_parity(self):
+        """linear.encode(..., energy_preserve='h') restores activation-weighted energy with exact ggml_ref parity."""
+        torch.manual_seed(23)
+        N, K = 256, 512
+        X = torch.randn(2048, K) @ (torch.randn(K, K) * 0.1 + torch.eye(K))
+        H = (X.T @ X / X.shape[0]).cuda()
+        w = torch.randn(N, K, device="cuda")
+        c_plain = linear.encode(w, 2, "rht", 128, "rht", 128, H=H, seed=3, energy_preserve="off")
+        c_ep = linear.encode(w, 2, "rht", 128, "rht", 128, H=H, seed=3, energy_preserve="h")
+
+        # Trellis words are identical (+0 B overhead, row_scale adjustment only)
+        self.assertTrue(torch.equal(c_plain.words, c_ep.words))
+        ew = float(((w.double() @ H.double()) * w.double()).sum().item())
+        eq_plain = float(((c_plain.dense().double() @ H.double()) * c_plain.dense().double()).sum().item())
+        eq_ep = float(((c_ep.dense().double() @ H.double()) * c_ep.dense().double()).sum().item())
+        self.assertLess(eq_plain, ew * 0.97)
+        self.assertAlmostEqual(eq_ep / ew, 1.0, places=4)
+
+        # Exact ggml_ref parity after energy-preserving row_scale update
+        ours = c_ep.dense().cpu().numpy()
+        pin, pout = gathers(c_ep)
+        ref = ggml_ref.dequantize(c_ep.words.cpu().numpy(), 2, c_ep.s16.cpu().numpy(), c_ep.su.cpu().numpy(),
+                                  (c_ep.sv * c_ep.row_scale).cpu().numpy(), desc_of(c_ep, N), pin, pout)
+        np.testing.assert_allclose(ours, ref, rtol=1e-4, atol=1e-5 * np.abs(ref).max())
+
 
 class TestLinearCPU(unittest.TestCase):
     def test_block_ldl_fp64_parity_and_reconstruction(self):
@@ -190,6 +215,50 @@ class TestLinearCPU(unittest.TestCase):
         L = linear.regularized_ldl(H, 0.025)
         self.assertTrue(torch.isfinite(L).all())
         self.assertTrue(torch.allclose(L.diagonal(), torch.ones(K), atol=1e-6))
+
+    def test_energy_preserving_row_scale_restores_h_energy_and_clamps(self):
+        """FITQ 2.0.1 gamma_H restores tr(Q H Q^T) == tr(W H W^T), never shrinks, and clamps at max_gamma."""
+        torch.manual_seed(17)
+        N, K = 64, 128
+        X = torch.randn(256, K) @ (torch.randn(K, K) * 0.15 + torch.eye(K))
+        H = X.T @ X / X.shape[0]
+        w = torch.randn(N, K)
+        # Synthetic shrunk Coded object (Q = 0.85 * W + orthogonal noise)
+        # Build a minimal valid Coded object via dense monkey-free construction on CPU
+        words = torch.zeros((K // 16, N // 16, 16), dtype=torch.int32)
+        s16 = torch.ones((K // 16,), dtype=torch.float16)
+        su = torch.ones((K,), dtype=torch.float32)
+        sv = torch.ones((N,), dtype=torch.float32)
+        row_scale = torch.full((N,), 0.85, dtype=torch.float32)
+        row_scale[0] = 0.0  # dead row must stay zero
+        coded = linear.Coded(2, words, s16, su, sv, row_scale.clone(), linear.Side("none"), linear.Side("none"))
+
+        # Patch dense() on this synthetic Coded instance to return row_scale[:, None] * w
+        orig_w = w.clone()
+        coded.dense = lambda: orig_w * coded.row_scale[:, None]  # type: ignore[method-assign]
+
+        coded_ep, gamma = linear.apply_energy_preserving_row_scale(w, coded, H=H, mode="h", max_gamma=1.50)
+        q_ep = orig_w * coded_ep.row_scale[:, None]
+        # Energy on live rows matches target W energy (since row 0 is dead, total E_W / E_Q_before > 1/0.85)
+        ew = float(((w.double() @ H.double()) * w.double()).sum().item())
+        eq = float(((q_ep.double() @ H.double()) * q_ep.double()).sum().item())
+        self.assertGreater(gamma, 1.0)
+        self.assertAlmostEqual(eq / ew, 1.0, places=5)
+        self.assertEqual(float(coded_ep.row_scale[0]), 0.0)
+
+        # Clamps at max_gamma
+        coded2 = linear.Coded(2, words, s16, su, sv, row_scale.clone(), linear.Side("none"), linear.Side("none"))
+        coded2.dense = lambda: orig_w * coded2.row_scale[:, None]  # type: ignore[method-assign]
+        _, gamma_cap = linear.apply_energy_preserving_row_scale(w, coded2, H=H, mode="h", max_gamma=1.05)
+        self.assertAlmostEqual(gamma_cap, 1.05, places=6)
+
+        # Never shrinks when E_Q >= E_W
+        rs_big = torch.full((N,), 1.5, dtype=torch.float32)
+        coded3 = linear.Coded(2, words, s16, su, sv, rs_big.clone(), linear.Side("none"), linear.Side("none"))
+        coded3.dense = lambda: orig_w * coded3.row_scale[:, None]  # type: ignore[method-assign]
+        coded3_ep, gamma_noop = linear.apply_energy_preserving_row_scale(w, coded3, H=H, mode="h", max_gamma=1.50)
+        self.assertEqual(gamma_noop, 1.0)
+        self.assertTrue(torch.equal(coded3_ep.row_scale, rs_big))
 
 
 if __name__ == "__main__":

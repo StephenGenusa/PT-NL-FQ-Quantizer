@@ -135,6 +135,45 @@ class TestAlloc(unittest.TestCase):
             out = json.loads((d / "out.json").read_text())
         self.assertEqual(out, {"lm_head.band00": 3, "embed_tokens.band00": 1, "embed_tokens.band15": 1})
 
+    def test_shrink_kl_pricing_matches_fitq201_orthogonal_curves(self):
+        """FITQ 2.0.1 shrink-direction KL pricing matches exact least-squares and energy-preserving curves."""
+        kl_ref = 0.02
+        ref_w = 3
+        m_ref = alloc.GAUSSIAN_MSE[ref_w]
+        f_noise = kl_ref / m_ref
+        k_shrink = 50.0 * f_noise  # strong coherent scale sensitivity
+
+        # 1. shrink_kl=None reduces identically to pure Gaussian MSE ratio
+        plain = alloc.project_shrink_kl_curve(kl_ref, ref_w, widths=[2, 3, 4, 5])
+        for k in (2, 3, 4, 5):
+            self.assertAlmostEqual(plain[k], kl_ref * alloc.GAUSSIAN_MSE[k] / m_ref, places=12)
+
+        # 2. Least-squares mode: F_noise * m(1-m) + max(K_l, F_noise) * m^2
+        ls_curve = alloc.project_shrink_kl_curve(
+            kl_ref, ref_w, shrink_kl=k_shrink, energy_preserving=False, widths=[2, 3, 4, 5]
+        )
+        # 3. Energy-preserving mode: F_noise * m + K_l * (1 - sqrt(1 - m))^2
+        ep_curve = alloc.project_shrink_kl_curve(
+            kl_ref, ref_w, shrink_kl=k_shrink, energy_preserving=True, widths=[2, 3, 4, 5]
+        )
+        for k in (2, 3, 4, 5):
+            m = alloc.GAUSSIAN_MSE[k]
+            want_ls = f_noise * m * (1.0 - m) + max(k_shrink, f_noise) * (m * m)
+            c_eff = 1.0 - math.sqrt(1.0 - m)
+            want_ep = f_noise * m + k_shrink * (c_eff * c_eff)
+            self.assertAlmostEqual(ls_curve[k], want_ls, places=12)
+            self.assertAlmostEqual(ep_curve[k], want_ep, places=12)
+            # Energy-preserving row scales dramatically cut quadratic shrink KL at low widths (c_eff ~ m/2 -> 4x less)
+            self.assertLess(ep_curve[k], ls_curve[k])
+
+        # Monotonic non-increasing across ascending bit widths
+        for curve in (plain, ls_curve, ep_curve):
+            vals = [curve[k] for k in (2, 3, 4, 5)]
+            self.assertEqual(vals, sorted(vals, reverse=True))
+
+        # High shrink_kl raises the 2-bit / 3-bit relative penalty well above the plain 3.94x ratio
+        self.assertGreater(ls_curve[2] / ls_curve[3], 8.0)
+
 
 if __name__ == "__main__":
     unittest.main()

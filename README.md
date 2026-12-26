@@ -8,7 +8,7 @@ Three notable sub-3-bit quantization ecosystems target `llama.cpp`-class local i
 
 - **PT -- PrismML Ternary (`PTQ1_0` / `PQ2_0`, ~1.76 bpw):** PrismML released fast ternary inference decoders and quantized Bonsai models, but did not release its encoder.
 - **NL -- Nari Labs NariQ (`native_trellis`, 2.0-3.0 bpw):** Nari Labs released a technical report (arXiv `2611.26157`), trellis decoders (`TRL1`-`TRL6`), and quantized models, but did not release its encoder.
-- **FQ -- Morrowmake FITQ (`t2`-`t6`, 2.0-4.0+ bpw):** [Morrowmake/fitq](https://github.com/Morrowmake/fitq) released an open trellis encoder, binary format specification, conformance vectors, and SPDX-audited 7-domain calibration corpora.
+- **FQ -- Morrowmake FITQ 2.0 (`fq0p5`-`fq6`, 0.5-6.0+ bpw):** [Morrowmake/fitq](https://github.com/Morrowmake/fitq) (`v2.0.1`) released an open trellis encoder, sharded `safetensors` v2 format specification, conformance vectors, fused Fisher sensitivity + `H_out`, `+0 B` `gamma_H` / healing, and SPDX-audited v5 7-domain calibration corpora.
 
 **PT-NL-FQ-Quantizer** brings all three together in one workspace:
 1. **Clean-room encoders for PrismML (`encoders/prismml/`) and NariQ (`encoders/nariq/`)** reconstructed strictly from public papers, format specs, and MIT-licensed `llama.cpp` decoders -- plus **FITQ (`submodules/fitq/`)** as a git submodule.
@@ -25,7 +25,7 @@ Three notable sub-3-bit quantization ecosystems target `llama.cpp`-class local i
 |---|---|---:|---|---|
 | **PT** (`encoders/prismml/`) | PrismML Ternary (`PTQ1_0`, `PQ2_0`) | ~1.76 | Rotated group-128 GPTQ/LDLQ PTQ (`ptq_gptq.py`) + LSQ/STE QAT with live BF16 teacher KL (`qat.py`) + static weight auditor (`audit_weights.py`) | End-to-end verified on `Qwen3.5-2B` (PTQ floor + 3M-tok QAT pilot; `keep86_floor` & fortification transfer in progress) |
 | **NL** (`encoders/nariq/`) | NariQ (`native_trellis`, `TRL1`-`TRL6`) | 2.0 / 2.5 / 3.0 | CUDA Viterbi trellis encoder (`csrc/viterbi.cu`), YAQA two-sided rounding, masked-KL bit allocation, banded `lm_head`/embeddings, 70:30 scale/norm tuning, CPU/CUDA `check_compat` & `check_kl` | End-to-end verified on `Qwen3.5-2B` at `3.0` and `2.5 bpw`, including `0 MB`-overhead factual fortification (`M1`/`M3`) |
-| **FQ** (`submodules/fitq/`) | FITQ (`t2`-`t6`) | 2.0-4.0+ | Upstream `Morrowmake/fitq` submodule (CLI encoder, `check_spec.py`, 7-domain SPDX-audited corpora, second-order curvature & KL probe math) | Integrated as submodule; 19/19 spec checks pass; `convert_fitq_to_gguf.py` supported in unified `llama.cpp` |
+| **FQ** (`submodules/fitq/`) | FITQ 2.0 (`fq0p5`-`fq6`, sharded `safetensors`) | 0.5-6.0+ | Upstream `Morrowmake/fitq` (`v2.0.1`) submodule (CUDA/ROCm/Metal encoder, `check_spec_20.py`, v5 7-domain SPDX-audited corpora, fused Fisher + `H_out`, `gamma_H` scales, `+0 B` `fitq heal`) | Integrated as submodule at `v2.0.1`; `check_spec_20.py` 19/19 + Container v2 PASS; note unified `llama.cpp` `convert_fitq_to_gguf.py` currently targets FITQ v1 (`.fitq`, upstream branch `v1`) |
 
 Current end-to-end coverage targets dense `Qwen3.5` models first; scaling to `Qwen3.5-4B`/`9B`/`27B` and additional dense families (`Llama-3`, `Qwen3`, etc.) is tracked in [ROADMAP.md](ROADMAP.md).
 
@@ -167,11 +167,12 @@ This runs sequential encoding, `lm_head` banding, YAQA two-sided rounding, maske
 .venv/bin/python encoders/nariq/encode/calibgen/run_tasks.py fetch --out encoders/nariq/encode/calibgen/scale800-tasks.jsonl
 ```
 
-### 4. Encode with Track C -- FITQ
+### 4. Encode with Track C -- FITQ 2.0
 ```bash
 .venv/bin/fitq plan "$MODELS_DIR/Qwen3.5-2B"
-# Convert produced .fitq file to GGUF for unified llama.cpp:
-.venv/bin/python "$LLAMA_CPP_DIR/convert_fitq_to_gguf.py" model.fitq -o model-fitq.gguf
+.venv/bin/fitq convert "$MODELS_DIR/Qwen3.5-2B" --out "$QUANT_WORK_ROOT/track_c/qwen35_2b_fitq2"
+# Note: unified llama.cpp convert_fitq_to_gguf.py currently reads FITQ v1 (.fitq) checkpoints
+# (FITQ v1 is preserved upstream on branch origin/v1; FITQ 2.0 outputs sharded safetensors + fitq_manifest.json).
 ```
 
 ### 5. Pre-Quantization Factual Fortification & 3-Bucket Gate
@@ -191,8 +192,9 @@ bash shared/run_stage4a3_matrix.sh m3
 ```bash
 CUDA_VISIBLE_DEVICES="" .venv/bin/python encoders/prismml/ptq_gptq.py --self-test
 CUDA_VISIBLE_DEVICES="" .venv/bin/python encoders/prismml/qat.py --self-test
-.venv/bin/pytest encoders/nariq/encode/tests
-.venv/bin/python submodules/fitq/check_spec.py
+.venv/bin/pytest shared/tests/test_calib_7domain.py encoders/prismml/test_energy_preserve.py encoders/nariq/encode/tests
+.venv/bin/python submodules/fitq/check_spec_20.py
+.venv/bin/python submodules/fitq/reader2/fitq_golden.py --check submodules/fitq/vectors_v2/EXPECTED.json
 ```
 
 ---

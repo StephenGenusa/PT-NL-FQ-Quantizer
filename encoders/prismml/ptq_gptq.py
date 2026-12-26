@@ -5,9 +5,9 @@
 # runs block-128 GPTQ or exact two-sided Kronecker LDLQ with optimal ternary scales (or keep-86),
 # and writes a snapped rotated FP32 checkpoint + hadamard_packing.json ready for pack.sh.
 #
-# Single-pass reverse Cholesky, live-only Hessian prep, two-sided Kronecker LDLQ, and
-# sampled-label Fisher H_out adapted from FITQ by Morrowmake (https://github.com/Morrowmake/fitq,
-# Apache-2.0 License).
+# Single-pass reverse Cholesky, live-only Hessian prep, two-sided Kronecker LDLQ,
+# sampled-label Fisher H_out, and activation-weighted gamma_H energy-preserving scales
+# adapted from FITQ by Morrowmake (https://github.com/Morrowmake/fitq, Apache-2.0 License).
 #
 #   CPU self-test:
 #     CUDA_VISIBLE_DEVICES="" .venv/bin/python encoders/prismml/ptq_gptq.py --self-test
@@ -16,6 +16,7 @@
 #   Full 2B run (GPU or CPU):
 #     .venv/bin/python encoders/prismml/ptq_gptq.py --out "$QUANT_WORK_ROOT/track_a/ptq-gptq" --twosided --device cuda
 import argparse
+import math
 import os
 import shutil
 import sys
@@ -197,7 +198,40 @@ def _gptq_rows_precomputed(W_in, H_f32, Hinv_u, mode="optimal", h_scale_refit=Tr
     return trits, scales
 
 
-def gptq_ternary(w_rot, H, mode="optimal", damp=0.01, h_scale_refit=True):
+@torch.no_grad()
+def apply_energy_preserving_scales(w_rot, trits, scales, H=None, *, mode="h", max_gamma=1.50):
+    """Undo least-squares amplitude shrinkage by scaling live FP16 group scales by
+    gamma = clamp(sqrt(E_W / E_Q), 1.0, max_gamma) in activation space H (mode='h') or Frobenius space (mode='frob').
+    Adapted from FITQ 2.0.1 by Morrowmake (https://github.com/Morrowmake/fitq, Apache-2.0 License).
+    Returns (scales_out fp32-snapped-to-fp16, gamma_applied float)."""
+    eff_mode = str(mode or "off").strip().lower()
+    if eff_mode in ("off", "0", "false", "no", "none"):
+        return scales, 1.0
+    q_rot = T.dense(trits, scales)
+    if eff_mode in ("h", "hessian", "1", "true", "on") and H is not None:
+        Hd = H.to(device=w_rot.device, dtype=torch.float64)
+        Hd = (Hd + Hd.T).mul_(0.5)
+        wd = w_rot.double()
+        qd = q_rot.double()
+        e_w = float(((wd @ Hd) * wd).sum().item())
+        e_q = float(((qd @ Hd) * qd).sum().item())
+    else:
+        e_w = float(w_rot.double().pow(2).sum().item())
+        e_q = float(q_rot.double().pow(2).sum().item())
+    if not (math.isfinite(e_w) and math.isfinite(e_q) and e_w > 0.0 and e_q > 0.0):
+        return scales, 1.0
+    g = math.sqrt(e_w / e_q)
+    if not math.isfinite(g) or g <= 1.0:
+        return scales, 1.0
+    gamma = min(float(max_gamma), g)
+    f16_max = float(torch.finfo(torch.float16).max)
+    live = (scales > 0.0) & torch.isfinite(scales)
+    s_cand = (scales.double() * gamma).clamp(max=f16_max).half().float()
+    scales_out = torch.where(live, s_cand, scales)
+    return scales_out, gamma
+
+
+def gptq_ternary(w_rot, H, mode="optimal", damp=0.01, h_scale_refit=True, energy_preserve="off", max_gamma=1.50):
     """One-sided rotated-basis block-128 ternary GPTQ on w_rot [n_out, n_in] with H [n_in, n_in]."""
     dev = w_rot.device
     assert w_rot.shape[1] % T.G == 0
@@ -206,7 +240,12 @@ def gptq_ternary(w_rot, H, mode="optimal", damp=0.01, h_scale_refit=True):
     W = w_rot.float().clone()
     if bool(dead_cols.any()):
         W[:, dead_cols] = 0.0
-    return _gptq_rows_precomputed(W, H_dev.float(), Hinv_u, mode=mode, h_scale_refit=h_scale_refit)
+    trits, scales = _gptq_rows_precomputed(W, H_dev.float(), Hinv_u, mode=mode, h_scale_refit=h_scale_refit)
+    if str(energy_preserve or "off").strip().lower() not in ("off", "0", "false", "no", "none"):
+        scales, _ = apply_energy_preserving_scales(
+            W, trits, scales, H=H_dev, mode=energy_preserve, max_gamma=max_gamma,
+        )
+    return trits, scales
 
 
 def _gptq_tile_batch(W_b, H_b, L_b, mode="optimal", h_scale_refit=True):
@@ -260,7 +299,10 @@ def _gptq_tile_batch(W_b, H_b, L_b, mode="optimal", h_scale_refit=True):
     return t_g, s_g, Q_b
 
 
-def gptq_ternary_twosided(w_rot, H_in, H_out, mode="optimal", damp_in=0.01, damp_out=0.01, h_scale_refit=True, row_block=16):
+def gptq_ternary_twosided(
+    w_rot, H_in, H_out, mode="optimal", damp_in=0.01, damp_out=0.01, h_scale_refit=True,
+    row_block=16, energy_preserve="off", max_gamma=1.50,
+):
     """Anti-diagonal wavefront two-sided Kronecker ternary LDLQ minimizing tr(H_out (W - Q) H_in (W - Q)^T).
     With H_in^-1 = U_in^T U_in and H_out^-1 = U_out^T U_out, tiles (r, c) on anti-diagonal r + c = d are independent."""
     dev = w_rot.device
@@ -327,6 +369,10 @@ def gptq_ternary_twosided(w_rot, H_in, H_out, mode="optimal", damp_in=0.01, damp
                 if r1 < n_out:
                     F_buf[r1:, c0:].addmm_(U_out[r0:r1, r1:].T, EU)
 
+    if str(energy_preserve or "off").strip().lower() not in ("off", "0", "false", "no", "none"):
+        scales, _ = apply_energy_preserving_scales(
+            W, trits, scales, H=Hin_dev, mode=energy_preserve, max_gamma=max_gamma,
+        )
     return trits, scales
 
 
@@ -495,6 +541,7 @@ def _quantize_layer_targets(l_idx, layer, targets, H_in_map, H_out_map, sign_dev
             tr, sc = gptq_ternary_twosided(
                 w_rot, H_in, H_out, mode=args.mode, damp_in=args.damp, damp_out=args.damp_out,
                 h_scale_refit=not args.no_hrefit, row_block=args.row_block,
+                energy_preserve=args.energy_preserve,
             )
             w_q_rot = T.dense(tr, sc)
             diff = (w_rot - w_q_rot).double()
@@ -503,7 +550,10 @@ def _quantize_layer_targets(l_idx, layer, targets, H_in_map, H_out_map, sign_dev
             err_h = float(((H_out_d @ diff) * (diff @ H_in_d)).sum().item())
             ref_h = float(((H_out_d @ w_rot.double()) * (w_rot.double() @ H_in_d)).sum().item())
         else:
-            tr, sc = gptq_ternary(w_rot, H_in, mode=args.mode, damp=args.damp, h_scale_refit=not args.no_hrefit)
+            tr, sc = gptq_ternary(
+                w_rot, H_in, mode=args.mode, damp=args.damp, h_scale_refit=not args.no_hrefit,
+                energy_preserve=args.energy_preserve,
+            )
             w_q_rot = T.dense(tr, sc)
             diff = w_rot - w_q_rot
             err_h = float(((diff @ H_in) * diff).sum().item())
@@ -935,6 +985,12 @@ def build_parser():
     ap.add_argument("--propagate", action="store_true", help="propagate quantized activations to next layer")
     ap.add_argument("--embed-gptq", action="store_true", help="also apply lm_head Hessian GPTQ to tied embedding")
     ap.add_argument("--no-hrefit", action="store_true")
+    ap.add_argument(
+        "--energy-preserve",
+        choices=("off", "h", "frob"),
+        default="off",
+        help="FITQ 2.0.1 activation-weighted (h) or Frobenius (frob) output-energy scale refit (+0 B)",
+    )
     ap.add_argument("--device", default="cpu")
     return ap
 

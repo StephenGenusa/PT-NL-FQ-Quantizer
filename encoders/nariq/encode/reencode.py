@@ -87,7 +87,7 @@ def seed_of(module: str) -> int:
 
 def two_sided(work: Path, ck, module: str, k: int, H_in: torch.Tensor, H_out: torch.Tensor, X_ho: torch.Tensor,
               G_ho: torch.Tensor, min_gain: float = 0.05, sigma_reg: float = TWO_SIDED_SIGMA_REG,
-              paired: bool = False) -> dict:
+              paired: bool = False, energy_preserve: str = "off") -> dict:
     """H_in [K, K], X_ho in the original input basis; H_out [N, N], G_ho in the original output basis. When paired is
     True, (X_ho, G_ho) are matched per-token dev rows and the gate measures exact Sketch A curvature mean (g^T E x)^2."""
     d = work / "codes" / f"w{k}"
@@ -98,7 +98,8 @@ def two_sided(work: Path, ck, module: str, k: int, H_in: torch.Tensor, H_out: to
     c1 = coded_of(t, rec, module, k)
     w = module_weight(ck, work, module)
     c2 = linear.encode(w, k, c1.rows.kind, c1.rows.block, c1.cols.kind, c1.cols.block, H=H_in, seed=seed_of(module),
-                       H_out=rotate_factor(c1, H_out.cuda().float()), sigma_reg=sigma_reg)
+                       H_out=rotate_factor(c1, H_out.cuda().float()), sigma_reg=sigma_reg,
+                       energy_preserve=energy_preserve)
     X = X_ho.cuda().float()
     if paired:
         G = G_ho.cuda().float()
@@ -121,7 +122,7 @@ def two_sided(work: Path, ck, module: str, k: int, H_in: torch.Tensor, H_out: to
 
 
 def apply(work: Path, ck, assignment: dict[str, int], out: Path, min_gain: float = 0.05,
-          sigma_reg: float = TWO_SIDED_SIGMA_REG) -> int:
+          sigma_reg: float = TWO_SIDED_SIGMA_REG, energy_preserve: str = "off") -> int:
     """two_sided() for every module of the assignment that has YAQA factors (yaqa.py), appending one record per module
     to out; modules already in out are skipped. Returns the number of modules done now."""
     from .gradpass import done_records
@@ -149,7 +150,8 @@ def apply(work: Path, ck, assignment: dict[str, int], out: Path, min_gain: float
                     print(f"{m}: no held-out rows, input-only codes kept", flush=True)
                     continue
                 X_ho, paired = xs[xkey][group], False
-            r = two_sided(work, ck, m, k, s_in.get(m), s_out.get(m), X_ho, gd["G"], min_gain, sigma_reg, paired=paired)
+            r = two_sided(work, ck, m, k, s_in.get(m), s_out.get(m), X_ho, gd["G"], min_gain, sigma_reg,
+                          paired=paired, energy_preserve=energy_preserve)
             f.write(json.dumps({"module": m, "bits": k, **r}) + "\n")
             f.flush()
             n += 1
@@ -180,6 +182,8 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--out", type=Path)
     ap.add_argument("--min-gain", type=float, default=0.05)
     ap.add_argument("--sigma-reg", type=float, default=TWO_SIDED_SIGMA_REG)
+    ap.add_argument("--energy-preserve", choices=("off", "h", "frob"), default="off",
+                    help="FITQ 2.0.1 activation-weighted (h) or Frobenius (frob) output-energy row_scale refit (+0 B)")
     return ap
 
 
@@ -190,7 +194,7 @@ if __name__ == "__main__":
     else:
         from .model_io import Checkpoint
         n = apply(a.work, Checkpoint(a.model, a.lora), json.loads(a.assignment.read_text()), a.out, a.min_gain,
-                  a.sigma_reg)
+                  a.sigma_reg, energy_preserve=a.energy_preserve)
         recs = [json.loads(l) for l in a.out.open()]
         kept = sum(r["kept_two_sided"] for r in recs)
         print(f"{n} modules re-encoded now; {kept} of {len(recs)} use two-sided codes")

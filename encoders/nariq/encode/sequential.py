@@ -56,10 +56,11 @@ def proxy_error(c: linear.Coded, w: torch.Tensor, H: torch.Tensor) -> tuple[floa
     return float((e @ H * e).sum()), float((w @ H * w).sum())
 
 
-def encode_module(module: str, w: torch.Tensor, H: torch.Tensor, k: int, out: Path) -> linear.Coded:
+def encode_module(module: str, w: torch.Tensor, H: torch.Tensor, k: int, out: Path,
+                  energy_preserve: str = "off") -> linear.Coded:
     leaf = qwen35.leaf_of(module)
     rk, rb, ck_, cb = qwen35.sides_for(leaf, w.shape[0], w.shape[1])
-    c = linear.encode(w, k, rk, rb, ck_, cb, H=H, seed=zlib.crc32(module.encode()))
+    c = linear.encode(w, k, rk, rb, ck_, cb, H=H, seed=zlib.crc32(module.encode()), energy_preserve=energy_preserve)
     err, ref = proxy_error(c, w, H)
     out.mkdir(parents=True, exist_ok=True)
     save_file(coded_tensors(module, c), str(out / f"{module}.safetensors"))
@@ -84,6 +85,8 @@ def parser() -> argparse.ArgumentParser:
     ap.add_argument("--heldout-rows", type=int, default=2048, help="input rows kept per group from development sessions")
     ap.add_argument("--finish-only", action="store_true", help="recompute the teacher outputs from saved buffers")
     ap.add_argument("--skip-modules", nargs="*", default=[], help="module names to keep plain BF16 (not trellis-coded)")
+    ap.add_argument("--energy-preserve", choices=("off", "h", "frob"), default="off",
+                    help="FITQ 2.0.1 activation-weighted (h) or Frobenius (frob) output-energy row_scale refit (+0 B)")
     return ap
 
 
@@ -152,7 +155,8 @@ def main():
                     if done.exists():
                         c = None
                     else:
-                        c = encode_module(module, w, H[GROUPS[leaf]], k, work / "codes" / f"w{k}")
+                        c = encode_module(module, w, H[GROUPS[leaf]], k, work / "codes" / f"w{k}",
+                                          energy_preserve=a.energy_preserve)
                     if S is not T and k == (widths[0] if len(widths) == 1 else a.propagate):
                         if c is None:
                             c = load_coded(work / "codes" / f"w{k}", module, k)

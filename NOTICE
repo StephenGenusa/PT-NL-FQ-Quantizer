@@ -12,8 +12,9 @@ Third-Party Attributions & Notices
 ==================================
 
 1. FITQ (Morrowmake/fitq)
-   - Code and harvested curvature/Hessian/7-domain calibration loader patterns
-     (in encoders/prismml/ptq_gptq.py, encoders/nariq/encode/linear.py, and
+   - Code and harvested curvature/Hessian/energy-preserving row scale/shrink-KL
+     pricing/7-domain calibration loader patterns (in encoders/prismml/ptq_gptq.py,
+     encoders/nariq/encode/linear.py, encoders/nariq/encode/alloc.py, and
      shared/calib_7domain.py) are adapted from FITQ by Morrowmake
      (https://github.com/Morrowmake/fitq), licensed under Apache-2.0.
    - See licenses/LICENSE-Apache-2.0-fitq.txt, licenses/NOTICE-fitq.txt,

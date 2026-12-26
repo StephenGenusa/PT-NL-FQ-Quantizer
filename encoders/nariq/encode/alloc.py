@@ -37,6 +37,51 @@ def ratio(recs, m, k, c, mode) -> float:
     return GAUSSIAN_MSE[k] / GAUSSIAN_MSE[c]
 
 
+def project_shrink_kl_curve(
+    kl_ref: float,
+    ref_width: int = REF,
+    *,
+    shrink_kl: float | None = None,
+    energy_preserving: bool = False,
+    widths: list[int] | tuple[int, ...] | None = None,
+    mse_map: dict[int, float] = GAUSSIAN_MSE,
+) -> dict[int, float]:
+    """Project measured KL at ref_width across candidate bit widths using FITQ 2.0.1 orthogonal shrink-KL pricing.
+
+    When shrink_kl (K_l = 0.5 * E[<g, y_layer>^2]) is provided:
+      - Least-squares Q = (1 - m) W + N (energy_preserving=False):
+        D(w) = F_noise * m * (1 - m) + max(K_l, F_noise) * m^2
+      - Energy-preserving Q' = Q / sqrt(1 - m) (energy_preserving=True):
+        D(w) = F_noise * m + K_l * (1 - sqrt(1 - m))^2
+    When shrink_kl is None, reduces identically to kl_ref * mse_map[w] / mse_map[ref_width].
+    Adapted from FITQ 2.0.1 by Morrowmake (https://github.com/Morrowmake/fitq, Apache-2.0 License).
+    """
+    base = max(0.0, float(kl_ref))
+    m_ref = max(float(mse_map[ref_width]), 1e-18)
+    f_noise = base / m_ref
+    sk_val: float | None = None
+    if shrink_kl is not None:
+        sk_f = float(shrink_kl)
+        if not math.isfinite(sk_f):
+            raise ValueError(f"non-finite shrink_kl: {shrink_kl!r}")
+        sk_val = max(0.0, sk_f) if energy_preserving else max(f_noise, max(0.0, sk_f))
+    cand = sorted(mse_map.keys()) if widths is None else sorted(widths)
+    curve: dict[int, float] = {}
+    run: float | None = None
+    for k in cand:
+        mk = min(1.0, max(0.0, float(mse_map[k])))
+        if sk_val is None:
+            v = base * (mk / m_ref)
+        elif energy_preserving:
+            c_eff = 1.0 - math.sqrt(max(0.0, 1.0 - mk))
+            v = f_noise * mk + sk_val * (c_eff * c_eff)
+        else:
+            v = f_noise * mk * (1.0 - mk) + sk_val * (mk * mk)
+        run = v if run is None else min(run, v)
+        curve[k] = max(0.0, run)
+    return curve
+
+
 def allowed_widths(module: str, encoded, widths=None) -> list[int]:
     """K_m of eq. 3: the encoded widths (optionally only those in `widths`), from 2 bits for every linear layer and
     lm_head band; the embedding's bands may use 1 bit (paper section 2)."""
@@ -231,6 +276,9 @@ def parser(cmd: str | None = None) -> argparse.ArgumentParser:
     ap.add_argument("--ratio", choices=("module", "gaussian"), default=DEFAULT_RATIO)
     ap.add_argument("--floor", type=float, default=1e-7)
     ap.add_argument("--fixed", type=Path, help="JSON {module: bits} kept out of the allocation")
+    ap.add_argument("--shrink-kl", type=Path, help="optional JSON {module: K_l} for FITQ 2.0.1 shrink-KL curve pricing")
+    ap.add_argument("--energy-preserving", action="store_true",
+                    help="use energy-preserving gamma_H shrink-KL curve (pair with --shrink-kl)")
     ap.add_argument("--out", type=Path, required=True)
     return ap
 
@@ -246,12 +294,19 @@ def main():
     ests = [estimates(Path(s), json.loads(Path(asg).read_text()), recs, a.ratio) for s, asg in a.passes]
     loss_ref = combine(ests, a.floor)
     fixed = json.loads(a.fixed.read_text()) if a.fixed else {}
+    shrink_map = json.loads(a.shrink_kl.read_text()) if a.shrink_kl else {}
     params = {m: next(iter(recs[m].values()))["params"] for m in recs}
     cost = {}
     for m, l in loss_ref.items():
         if m in fixed:
             continue
-        cost[m] = {k: l * ratio(recs, m, k, REF, a.ratio) for k in allowed_widths(m, recs[m], a.widths)}
+        ks = allowed_widths(m, recs[m], a.widths)
+        if m in shrink_map and a.ratio == "gaussian":
+            cost[m] = project_shrink_kl_curve(
+                l, REF, shrink_kl=float(shrink_map[m]), energy_preserving=a.energy_preserving, widths=ks,
+            )
+        else:
+            cost[m] = {k: l * ratio(recs, m, k, REF, a.ratio) for k in ks}
     if a.bpw is not None:
         budget, dims, n_text, plain = budget_for(a.bpw, a.model, a.codes, list(cost), fixed)
     else:

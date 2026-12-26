@@ -6,6 +6,7 @@ Hadamard (symmetric, its own inverse). Here W is [N, K] (rows = outputs), post =
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 
 import numpy as np
 import torch
@@ -209,9 +210,55 @@ def regularized_ldl(H: torch.Tensor, sigma_reg: float, retries: int = 10) -> tor
             Hd.diagonal().add_(2.0 * sigma_reg * Hd.diagonal().mean())
 
 
+@torch.no_grad()
+def apply_energy_preserving_row_scale(
+    w: torch.Tensor,
+    coded: Coded,
+    H: torch.Tensor | None = None,
+    *,
+    mode: str = "h",
+    max_gamma: float = 1.50,
+    f32_min: float = 1.1754944e-38,
+) -> tuple[Coded, float]:
+    """Scale FP32 row_scale by gamma = clamp(sqrt(E_W / E_Q), 1.0, max_gamma) to undo least-squares shrink.
+
+    In activation-weighted mode (mode='h' with H supplied), uses E_M = tr(M H M^T) so anisotropic projections
+    never overshoot active directions while restoring E[||Q x||^2] == E[||W x||^2] (+0 B storage/runtime).
+    Adapted from FITQ 2.0.1 by Morrowmake (https://github.com/Morrowmake/fitq, Apache-2.0 License).
+    """
+    eff_mode = str(mode or "off").strip().lower()
+    if eff_mode in ("off", "0", "false", "no", "none"):
+        return coded, 1.0
+    q = coded.dense()
+    if eff_mode in ("h", "hessian", "1", "true", "on") and H is not None:
+        Hd = H.to(device=w.device, dtype=torch.float64)
+        Hd = (Hd + Hd.T).mul_(0.5)
+        wd = w.double()
+        qd = q.double()
+        e_w = float(((wd @ Hd) * wd).sum().item())
+        e_q = float(((qd @ Hd) * qd).sum().item())
+    else:
+        e_w = float(w.double().pow(2).sum().item())
+        e_q = float(q.double().pow(2).sum().item())
+    if not (math.isfinite(e_w) and math.isfinite(e_q) and e_w > 0.0 and e_q > 0.0):
+        return coded, 1.0
+    g = math.sqrt(e_w / e_q)
+    if not math.isfinite(g) or g <= 1.0:
+        return coded, 1.0
+    gamma = min(float(max_gamma), g)
+    rs = coded.row_scale
+    rs64 = rs.double()
+    rs_cand = (rs64 * gamma).float()
+    valid = (rs64 > 0.0) & torch.isfinite(rs_cand) & (rs_cand >= float(f32_min))
+    if not bool(valid.any()):
+        return coded, 1.0
+    coded.row_scale = torch.where(valid, rs_cand, rs)
+    return coded, gamma
+
+
 def encode(w: torch.Tensor, k: int, rows_kind: str, rows_block: int, cols_kind: str, cols_block: int,
            H: torch.Tensor | None = None, seed: int = 0, sigma_reg: float = 0.025,
-           H_out: torch.Tensor | None = None) -> Coded:
+           H_out: torch.Tensor | None = None, energy_preserve: str = "off", max_gamma: float = 1.50) -> Coded:
     """w [N, K] fp32 on the GPU; H [K, K] input Hessian (original basis) or None for plain MSE. H_out [N, N]: output
     factor in the rotated output basis (where the student's coded matmul produces its outputs) for two-sided LDLQ."""
     N, K = w.shape
@@ -242,7 +289,10 @@ def encode(w: torch.Tensor, k: int, rows_kind: str, rows_block: int, cols_kind: 
     else:
         states, _ = ldlq(wr.T.contiguous(), L, scale, k)
     words = codec.pack_states(states.reshape(-1, 256), k).reshape(K // 16, N // 16, 8 * k)
-    return Coded(k, words, scale.half(), su, sv, row_scale, rows, cols)
+    coded = Coded(k, words, scale.half(), su, sv, row_scale, rows, cols)
+    if str(energy_preserve or "off").strip().lower() not in ("off", "0", "false", "no", "none"):
+        coded, _ = apply_energy_preserving_row_scale(w, coded, H=H, mode=energy_preserve, max_gamma=max_gamma)
+    return coded
 
 
 def encode_rowwise(w: torch.Tensor, k: int, cols_kind: str, cols_block: int, seed: int = 0, chunk: int = 16384,

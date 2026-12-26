@@ -20,25 +20,28 @@ from typing import Any
 import numpy as np
 import torch
 
-from shared.paths import FITQ_DIR, REPO_ROOT as ROOT
+from shared.paths import FITQ_DIR, MODELS_DIR
 
 FITQ_TEXT_DIR = FITQ_DIR / "fitq" / "text"
 DEFAULT_CALIB_GZ = FITQ_TEXT_DIR / "default_calib.jsonl.gz"
 DEFAULT_EVAL_GZ = FITQ_TEXT_DIR / "default_eval.jsonl.gz"
 
+# FITQ 2.0 v5 7-domain calibration weights (raw_anchor replaces legacy long_context;
+# long-context chat/code/SWE records live in sub_domains long_* under agentic/code/chat).
 CALIB_DOMAIN_WEIGHTS = {
     "agentic": 0.20,
     "code": 0.16,
     "chat": 0.15,
     "multilingual": 0.14,
     "stem": 0.13,
-    "long_context": 0.12,
+    "raw_anchor": 0.12,
     "structured": 0.10,
 }
 EVAL_DOMAIN_WEIGHTS = {k: 1.0 / 7.0 for k in CALIB_DOMAIN_WEIGHTS}
+DOMAIN_ALIASES = {"long_context": "raw_anchor"}
 
-# Agentic/coding domains map to NariQ AGENT (0); broader domains map to GENERAL (1)
-AGENT_DOMAINS = {"agentic", "code", "long_context"}
+# Agentic/coding domains (and long_* sub-domains) map to NariQ AGENT (0); broader domains map to GENERAL (1)
+AGENT_DOMAINS = {"agentic", "code"}
 
 # (detect_markers, asst_open_markers, stop_close_markers, next_turn_close_markers)
 _CHAT_MARKER_FAMILIES = (
@@ -249,7 +252,8 @@ def build_dataset(
     with gzip.open(gz_path, "rt", encoding="utf-8") as fh:
         for line in fh:
             obj = json.loads(line)
-            dom = str(obj.get("category") or "")
+            raw_dom = str(obj.get("category") or obj.get("domain") or "")
+            dom = DOMAIN_ALIASES.get(raw_dom, raw_dom)
             if dom in by_dom:
                 by_dom[dom].append(obj)
 
@@ -336,6 +340,7 @@ def save_nariq_npz(payload: dict[str, Any], out_npz: Path) -> None:
     valid_t = payload["valid_mask"]
     kl_t = payload["kl_mask"]
     doms = payload["domains"]
+    subs = payload.get("sub_domains") or doms
     rids = payload["record_ids"]
 
     seq_ids = []
@@ -350,7 +355,8 @@ def save_nariq_npz(payload: dict[str, Any], out_npz: Path) -> None:
         seq_ids.append(s_id)
         seq_masks.append(s_mk)
         offsets.append(offsets[-1] + int(s_id.shape[0]))
-        sources.append(0 if doms[i] in AGENT_DOMAINS else 1)
+        is_agent = doms[i] in AGENT_DOMAINS or str(subs[i]).startswith("long_")
+        sources.append(0 if is_agent else 1)
         groups.append(f"{doms[i]}:{rids[i]}")
 
     out_npz.parent.mkdir(parents=True, exist_ok=True)
@@ -364,7 +370,7 @@ def save_nariq_npz(payload: dict[str, Any], out_npz: Path) -> None:
     )
 
 
-def self_test(model_dir: str = str(ROOT / "models" / "Qwen3.5-2B")) -> None:
+def self_test(model_dir: str = str(MODELS_DIR / "Qwen3.5-2B")) -> None:
     from transformers import AutoTokenizer
 
     tok = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
@@ -395,7 +401,7 @@ def self_test(model_dir: str = str(ROOT / "models" / "Qwen3.5-2B")) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--self-test", action="store_true")
-    ap.add_argument("--model", default=str(ROOT / "models" / "Qwen3.5-2B"))
+    ap.add_argument("--model", default=str(MODELS_DIR / "Qwen3.5-2B"))
     ap.add_argument("--split", choices=("calib", "eval"), default="calib")
     ap.add_argument("--n-seqs", type=int, default=128)
     ap.add_argument("--seq-len", type=int, default=2048)
